@@ -1,0 +1,12 @@
+x64_Release
+x64_Debug
+Win32_Debug
+Win32_Release
+debug
+release
+Debug
+Release
+.vs
+*.filters
+*.user
+

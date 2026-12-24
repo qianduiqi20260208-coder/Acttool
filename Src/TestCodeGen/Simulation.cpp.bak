@@ -1,0 +1,207 @@
+
+#include "Simulation.h"
+#include "Logger.h"
+#include "test_model.h"
+#ifdef __linux__
+__attribute__((visibility("default")))void SACSCEntryPoint(DataStructure*);
+#endif
+
+#ifndef __linux__
+#define LOAD_DLL 1
+#include "LoadLibray.h"
+#else
+#define LOAD_DLL 0
+#endif
+
+#if LOAD_DLL
+void* pDll = nullptr;
+
+typedef void(*SACSCEntryPointFunc)(DataStructure*);
+			
+SACSCEntryPointFunc pSACSCEntryPoint = nullptr;
+#endif
+DataStructure* s_sacsc;
+
+struct IN_Value
+{
+				CSI_Double delta_time = 0;
+	CSI_Float angle_deg = 0;
+	CSI_Int32 flag_mode = 0;
+	CSI_Float static_arr1[3] = { 0 };
+	CSI_Double static_arr2[5] = { 0 };
+	CSI_Int32 static_mat1[8] = { 0 };
+	CSI_Double static_mat2[9] = { 0 };
+	CSI_Float fuel_level_f4[3] = { 0 };
+	CSI_UInt8 gear_status_l1[3] = { 0 };
+	CSI_Double engine_temp_f8[4] = { 0 };
+	CSI_Float tire_pressure_f4[6] = { 0 };
+	CSI_Int8 name_str[32] = { 0 };
+	CSI_Int32 debug_value = 0;
+
+};
+
+CSI_Bool Simulation::initialise()
+{
+#if LOAD_DLL
+    //加载库
+    pDll = loadLibrary("");
+
+	if (!pDll) {
+		LOG_ERROR("%s","load library fail!");
+		return FALSE;
+	}
+
+	pSACSCEntryPoint = getFunction<SACSCEntryPointFunc>(pDll,""); //获取函数
+
+	if (!pSACSCEntryPoint) {
+		LOG_ERROR("%s","get function fail!");
+		return FALSE;
+	}
+#endif
+
+    s_sacsc = new OutSideStructure;
+	s_sacsc->input.fuel_level_f4 = (float*)malloc(3 * sizeof(float));
+	s_sacsc->input.gear_status_l1 = (unsigned char*)malloc(3 * sizeof(unsigned char));
+	s_sacsc->input.engine_temp_f8 = (double**)malloc(2 * sizeof(double*));
+	for (int i=0; i < 2; i++)
+		s_sacsc->input.->engine_temp_f8[i] = (double*)(malloc(2 * sizeof(double)));
+	}
+
+	s_sacsc->input.tire_pressure_f4 = (float**)malloc(3 * sizeof(float*));
+	for (int i=0; i < 3; i++)
+		s_sacsc->input.->tire_pressure_f4[i] = (float*)(malloc(2 * sizeof(float)));
+	}
+
+	s_sacsc->output.out_torque_f4 = (float*)malloc(2 * sizeof(float));
+	s_sacsc->output.out_slat_pos_f8 = (double**)malloc(2 * sizeof(double*));
+	for (int i=0; i < 2; i++)
+		s_sacsc->output.out_slat_pos_f8[i] = (double*)(malloc(2 * sizeof(double)));
+	}
+
+
+#if LOAD_DLL
+	pSACSCEntryPoint(s_sacsc);
+#else
+	SACSCEntryPoint(s_sacsc);
+#endif
+
+	m_Inputs->NPD()->startAllPeriodics();
+	m_Outputs->NPD()->startAllPeriodics();
+	return TRUE;
+}
+
+CSI_Bool Simulation::update(CSI_State aState, CSI_Float)
+{
+	CSI_Bool lResult = TRUE;
+
+	if ( aState == CSI_State_Running )
+	{
+
+		IN_Value input_Value;
+		CSI_UInt32 aDataLength = 0;
+
+		input_Value.delta_time = m_Inputs->NPD()->In->delta_time->getValue();
+		input_Value.angle_deg = m_Inputs->NPD()->In->angle_deg->getValue();
+		input_Value.flag_mode = m_Inputs->NPD()->In->flag_mode->getValue();
+		m_Inputs->NPD()->In->static_arr1->getArray(3, input_Value.static_arr1, &aDataLength);
+		m_Inputs->NPD()->In->static_arr2->getArray(5, input_Value.static_arr2, &aDataLength);
+		m_Inputs->NPD()->In->static_mat1->getArray(8, input_Value.static_mat1, &aDataLength);
+		m_Inputs->NPD()->In->static_mat2->getArray(9, input_Value.static_mat2, &aDataLength);
+		m_Inputs->NPD()->In->fuel_level_f4->getArray(3, input_Value.fuel_level_f4, &aDataLength);
+		m_Inputs->NPD()->In->gear_status_l1->getArray(3, input_Value.gear_status_l1, &aDataLength);
+		m_Inputs->NPD()->In->engine_temp_f8->getArray(4, input_Value.engine_temp_f8, &aDataLength);
+		m_Inputs->NPD()->In->tire_pressure_f4->getArray(6, input_Value.tire_pressure_f4, &aDataLength);
+		m_Inputs->NPD()->In->name_str->getArray(32, input_Value.name_str, &aDataLength);
+		input_Value.debug_value = m_Inputs->NPD()->In->debug_value->getValue();
+
+		s_sacsc->input.delta_time = input_Value.delta_time;
+		s_sacsc->input.angle_deg = input_Value.angle_deg;
+		s_sacsc->input.flag_mode = input_Value.flag_mode;
+		for( int i=0;i<3; i++)
+		{
+			s_sacsc->input.static_arr1[i] = (input_Value.static_arr1)[i];
+		}
+
+		for( int i=0;i<5; i++)
+		{
+			s_sacsc->input.static_arr2[i] = (input_Value.static_arr2)[i];
+		}
+
+		for( int i=0;i<2; i++){
+			for(int j=0;j<4;j++){
+				s_sacsc->input.static_mat1[i][j]=(input_Value.static_mat1)[i*4+j];
+			}
+		}
+
+		for( int i=0;i<3; i++){
+			for(int j=0;j<3;j++){
+				s_sacsc->input.static_mat2[i][j]=(input_Value.static_mat2)[i*3+j];
+			}
+		}
+
+		for( int i=0;i<3; i++)
+		{
+			s_sacsc->input.fuel_level_f4[i] = (input_Value.fuel_level_f4)[i];
+		}
+
+		for( int i=0;i<3; i++)
+		{
+			s_sacsc->input.gear_status_l1[i] = (input_Value.gear_status_l1)[i];
+		}
+
+		for( int i=0;i<2; i++){
+			for(int j=0;j<2;j++){
+				s_sacsc->input.engine_temp_f8[i][j]=(input_Value.engine_temp_f8)[i*2+j];
+			}
+		}
+
+		for( int i=0;i<3; i++){
+			for(int j=0;j<2;j++){
+				s_sacsc->input.tire_pressure_f4[i][j]=(input_Value.tire_pressure_f4)[i*2+j];
+			}
+		}
+
+		for( int i=0;i<32; i++)
+		{
+			s_sacsc->input.name_str[i] = (input_Value.name_str)[i];
+		}
+
+		s_sacsc->input.debug_value = input_Value.debug_value;
+		#if LOAD_DLL
+			pSACSCEntryPoint(s_sacsc);
+		#else
+			SACSCEntryPoint(s_sacsc);
+		#endif
+
+		m_Outputs->NPD()->Out->out_angle->setValue(s_sacsc->output.out_angle); 
+		m_Outputs->NPD()->Out->out_time->setValue(s_sacsc->output.out_time); 
+		m_Outputs->NPD()->Out->out_static1->setArray(s_sacsc->output.out_static1, 4); 
+		m_Outputs->NPD()->Out->out_static2->setArray(s_sacsc->output.out_static2, 10); 
+		m_Outputs->NPD()->Out->out_torque_f4->setArray(s_sacsc->output.out_torque_f4, 2); 
+		m_Outputs->NPD()->Out->out_slat_pos_f8->setArray(s_sacsc->output.out_slat_pos_f8, 4); 
+	}
+	else if ( aState == CSI_State_Paused )
+	{
+
+	}
+
+	return lResult;
+}
+
+CSI_Bool Simulation::shutdown()
+{
+#if LOAD_DLL
+	unloadLibrary(pDll);
+#endif
+	delete s_sacsc;
+}
+
+CSI_Bool Simulation::save(CSI_ParticipantHandle aParticipantHandle)
+{
+	return TRUE;
+}
+
+CSI_Bool Simulation::restore(CSI_ParticipantHandle aParticipantHandle)
+{
+	return TRUE;
+}

@@ -1,0 +1,25 @@
+; ===========================
+;  ecs 系统模型
+; ===========================
+
+[ecs]
+linux_entry_fuction = "void SACSCEcsEntryPoint(EcsDatastructure* datastructure);"
+win_entry_fuction_name = SACSCEcsPoint
+windows_library = ecs.dll
+outside = ecs_S
+input_type = input_ecs_S
+output_type = output_ecs_S
+input_name = input
+output_name = output
+header_name = header_name
+
+[test]
+linux_entry_fuction = void SACSCTestEntryPoint(test_model_S*);
+win_entry_fuction_name = SACSCTestPoint
+windows_library = test.dll
+outside = test_model_S
+input_type = input_test_S*
+output_type = output_test_S*
+input_name = input_test
+output_name = output_test
+header_name = header_name
